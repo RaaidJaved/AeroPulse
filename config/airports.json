@@ -1,0 +1,68 @@
+{
+  "monitored_airports": [
+    {
+      "icao": "KJFK",
+      "iata": "JFK",
+      "name": "John F. Kennedy International Airport",
+      "city": "New York",
+      "country": "United States",
+      "latitude": 40.6413,
+      "longitude": -73.7781,
+      "primary_runway_heading": 44,
+      "bounding_box": {
+        "lamin": 39.5,
+        "lamax": 41.5,
+        "lomin": -75.0,
+        "lomax": -72.5
+      }
+    },
+    {
+      "icao": "EGLL",
+      "iata": "LHR",
+      "name": "London Heathrow Airport",
+      "city": "London",
+      "country": "United Kingdom",
+      "latitude": 51.4700,
+      "longitude": -0.4543,
+      "primary_runway_heading": 270,
+      "bounding_box": {
+        "lamin": 50.5,
+        "lamax": 52.5,
+        "lomin": -1.5,
+        "lomax": 0.5
+      }
+    },
+    {
+      "icao": "OMDB",
+      "iata": "DXB",
+      "name": "Dubai International Airport",
+      "city": "Dubai",
+      "country": "United Arab Emirates",
+      "latitude": 25.2532,
+      "longitude": 55.3657,
+      "primary_runway_heading": 120,
+      "bounding_box": {
+        "lamin": 24.5,
+        "lamax": 26.0,
+        "lomin": 54.5,
+        "lomax": 56.5
+      }
+    },
+    {
+      "icao": "EDDF",
+      "iata": "FRA",
+      "name": "Frankfurt Airport",
+      "city": "Frankfurt",
+      "country": "Germany",
+      "latitude": 50.0379,
+      "longitude": 8.5622,
+      "primary_runway_heading": 70,
+      "bounding_box": {
+        "lamin": 49.2,
+        "lamax": 51.0,
+        "lomin": 7.5,
+        "lomax": 9.5
+      }
+    }
+  ]
+}

@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AeroPulse • Live Airspace Radar & Operations Center</title>
+    <link rel="stylesheet" href="styles.css?v=20261228">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="radar-theme">
+    <!-- Top ATC Command Header -->
+    <header class="app-header">
+        <div class="brand">
+            <div class="radar-emblem" aria-hidden="true">
+                <span class="radar-ring"></span>
+                <span class="radar-ping"></span>
+            </div>
+            <div>
+                <h1>AEROPULSE <span class="tag">ATC TELEMETRY COMMAND</span></h1>
+                <p class="subtitle">OpenSky Vectors • NOAA METAR Fusion • Sub-Second WebSocket Stream</p>
+            </div>
+        </div>
+
+        <div class="header-controls">
+            <button id="btn-batch-ledger" class="btn-ghost" type="button" title="Inspect PostgreSQL Batch Audit Ledger">
+                <span class="icon-dot"></span> Batch Ledger
+            </button>
+            <div class="status-pill" id="ws-status"><span class="indicator"></span> CONNECTING</div>
+            <div class="status-pill mono-pill">EVENTS: <strong id="event-counter">0</strong></div>
+            <div class="status-pill"><span class="mono" id="last-update">--:--:-- UTC</span></div>
+        </div>
+    </header>
+
+    <main class="container">
+        <!-- Critical Airspace Alert Banner -->
+        <div id="alert-banner" class="alert-banner hidden" role="alert">
+            <div class="alert-badge">MAYDAY / HAZARD</div>
+            <div class="alert-content">
+                <h4 id="alert-title">CRITICAL AIRSPACE ALERT</h4>
+                <p id="alert-detail">Emergency squawk or extreme runway crosswind in progress.</p>
+            </div>
+            <button id="btn-dismiss-alert" class="btn-dismiss" type="button">Acknowledge</button>
+        </div>
+
+        <!-- Hub Airport Runway Cards with Animated SVG Hazard Gauges -->
+        <section class="section-title">
+            <div class="title-left">
+                <h2>HUB RUNWAYS & LANDING HAZARD INDEX</h2>
+                <span class="hint-text">Click a hub card to focus the radar scope & flight feed</span>
+            </div>
+            <button id="btn-clear-hub" class="btn-chip hidden" type="button">Show All Hubs ✕</button>
+        </section>
+
+        <section class="airports-grid" id="airports-container">
+            <!-- KJFK -->
+            <div class="card airport-card" data-airport="KJFK" id="card-KJFK">
+                <div class="card-head">
+                    <div>
+                        <span class="icao-code mono">KJFK</span>
+                        <h3>New York JFK</h3>
+                    </div>
+                    <span class="badge normal" id="badge-KJFK">NORMAL</span>
+                </div>
+                <div class="gauge-row">
+                    <div class="gauge-container">
+                        <svg viewBox="0 0 120 68" class="arc-gauge">
+                            <defs>
+                                <linearGradient id="grad-KJFK" x1="0%" y1="0%" x2="100%" y2="0%">
+                                    <stop offset="0%" stop-color="#22c55e" />
+                                    <stop offset="50%" stop-color="#eab308" />
+                                    <stop offset="100%" stop-color="#ef4444" />
+                                </linearGradient>
+                            </defs>
+                            <path d="M 14 60 A 46 46 0 0 1 106 60" fill="none" stroke="#1e293b" stroke-width="9" stroke-linecap="round"/>
+                            <path id="gauge-arc-KJFK" d="M 14 60 A 46 46 0 0 1 106 60" fill="none" stroke="url(#grad-KJFK)" stroke-width="9" stroke-linecap="round" stroke-dasharray="144.5" stroke-dashoffset="144.5"/>
+                        </svg>
+                        <div class="gauge-readout">
+                            <span class="gauge-num mono" id="hz-KJFK">0.0</span>
+                            <span class="gauge-label">HAZARD / 100</span>
+                        </div>
+                    </div>
+                    <div class="runway-stats">
+                        <div class="stat-line"><span>Runway 04L</span><strong class="mono">044°</strong></div>
+                        <div class="stat-line"><span>Crosswind</span><strong class="mono" id="cw-KJFK">0.0 kts</strong></div>
+                        <div class="stat-line"><span>Approaches</span><strong class="mono" id="ap-KJFK">0</strong></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- EGLL -->
+            <div class="card airport-card" data-airport="EGLL" id="card-EGLL">
+                <div class="card-head">
+                    <div>
+                        <span class="icao-code mono">EGLL</span>
+                        <h3>London Heathrow</h3>
+                    </div>
+                    <span class="badge normal" id="badge-EGLL">NORMAL</span>
+                </div>
+                <div class="gauge-row">
+                    <div class="gauge-container">
+                        <svg viewBox="0 0 120 68" class="arc-gauge">
+                            <path d="M 14 60 A 46 46 0 0 1 106 60" fill="none" stroke="#1e293b" stroke-width="9" stroke-linecap="round"/>
+                            <path id="gauge-arc-EGLL" d="M 14 60 A 46 46 0 0 1 106 60" fill="none" stroke="#22c55e" stroke-width="9" stroke-linecap="round" stroke-dasharray="144.5" stroke-dashoffset="144.5"/>
+                        </svg>
+                        <div class="gauge-readout">
+                            <span class="gauge-num mono" id="hz-EGLL">0.0</span>
+                            <span class="gauge-label">HAZARD / 100</span>
+                        </div>
+                    </div>
+                    <div class="runway-stats">
+                        <div class="stat-line"><span>Runway 27R</span><strong class="mono">270°</strong></div>
+                        <div class="stat-line"><span>Crosswind</span><strong class="mono" id="cw-EGLL">0.0 kts</strong></div>
+                        <div class="stat-line"><span>Approaches</span><strong class="mono" id="ap-EGLL">0</strong></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- OMDB -->
+            <div class="card airport-card" data-airport="OMDB" id="card-OMDB">
+                <div class="card-head">
+                    <div>
+                        <span class="icao-code mono">OMDB</span>
+                        <h3>Dubai Intl</h3>
+                    </div>
+                    <span class="badge normal" id="badge-OMDB">NORMAL</span>
+                </div>
+                <div class="gauge-row">
+                    <div class="gauge-container">
+                        <svg viewBox="0 0 120 68" class="arc-gauge">
+                            <path d="M 14 60 A 46 46 0 0 1 106 60" fill="none" stroke="#1e293b" stroke-width="9" stroke-linecap="round"/>
+                            <path id="gauge-arc-OMDB" d="M 14 60 A 46 46 0 0 1 106 60" fill="none" stroke="#22c55e" stroke-width="9" stroke-linecap="round" stroke-dasharray="144.5" stroke-dashoffset="144.5"/>
+                        </svg>
+                        <div class="gauge-readout">
+                            <span class="gauge-num mono" id="hz-OMDB">0.0</span>
+                            <span class="gauge-label">HAZARD / 100</span>
+                        </div>
+                    </div>
+                    <div class="runway-stats">
+                        <div class="stat-line"><span>Runway 12L</span><strong class="mono">120°</strong></div>
+                        <div class="stat-line"><span>Crosswind</span><strong class="mono" id="cw-OMDB">0.0 kts</strong></div>
+                        <div class="stat-line"><span>Approaches</span><strong class="mono" id="ap-OMDB">0</strong></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- EDDF -->
+            <div class="card airport-card" data-airport="EDDF" id="card-EDDF">
+                <div class="card-head">
+                    <div>
+                        <span class="icao-code mono">EDDF</span>
+                        <h3>Frankfurt Main</h3>
+                    </div>
+                    <span class="badge normal" id="badge-EDDF">NORMAL</span>
+                </div>
+                <div class="gauge-row">
+                    <div class="gauge-container">
+                        <svg viewBox="0 0 120 68" class="arc-gauge">
+                            <path d="M 14 60 A 46 46 0 0 1 106 60" fill="none" stroke="#1e293b" stroke-width="9" stroke-linecap="round"/>
+                            <path id="gauge-arc-EDDF" d="M 14 60 A 46 46 0 0 1 106 60" fill="none" stroke="#22c55e" stroke-width="9" stroke-linecap="round" stroke-dasharray="144.5" stroke-dashoffset="144.5"/>
+                        </svg>
+                        <div class="gauge-readout">
+                            <span class="gauge-num mono" id="hz-EDDF">0.0</span>
+                            <span class="gauge-label">HAZARD / 100</span>
+                        </div>
+                    </div>
+                    <div class="runway-stats">
+                        <div class="stat-line"><span>Runway 07R</span><strong class="mono">070°</strong></div>
+                        <div class="stat-line"><span>Crosswind</span><strong class="mono" id="cw-EDDF">0.0 kts</strong></div>
+                        <div class="stat-line"><span>Approaches</span><strong class="mono" id="ap-EDDF">0</strong></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Visual Command Center: Live PPI Radar Scope + Hazard Chart & Incident Log -->
+        <section class="command-grid">
+            <!-- Left: Animated PPI Airspace Radar Scope -->
+            <div class="card radar-panel">
+                <div class="panel-header">
+                    <div>
+                        <h3>PPI AIRSPACE RADAR SCOPE</h3>
+                        <span class="panel-sub mono" id="radar-center-label">CENTER: KJFK • RANGE: 200 KM</span>
+                    </div>
+                    <div class="radar-controls">
+                        <div class="radar-hub-pills" id="radar-hub-tabs">
+                            <button class="hub-tab active" data-hub="KJFK">KJFK</button>
+                            <button class="hub-tab" data-hub="EGLL">EGLL</button>
+                            <button class="hub-tab" data-hub="OMDB">OMDB</button>
+                            <button class="hub-tab" data-hub="EDDF">EDDF</button>
+                        </div>
+                        <div class="radar-range-pills" id="radar-range-tabs" aria-label="Radar range">
+                            <button class="range-tab" data-range="100">100km</button>
+                            <button class="range-tab active" data-range="200">200km</button>
+                            <button class="range-tab" data-range="500">500km</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="radar-canvas-wrap">
+                    <canvas id="radarCanvas" width="460" height="460"></canvas>
+                    <div id="radar-tooltip" class="radar-tooltip hidden"></div>
+                </div>
+
+                <div class="radar-legend">
+                    <span><i class="dot climbing"></i> Climbing</span>
+                    <span><i class="dot descending"></i> Descending</span>
+                    <span><i class="dot cruising"></i> Cruising</span>
+                    <span><i class="dot emergency"></i> Emergency / Hazard</span>
+                </div>
+            </div>
+
+            <!-- Right: Telemetry Time-Series + Live Incident Stream -->
+            <div class="analytics-column">
+                <div class="card chart-panel">
+                    <div class="panel-header">
+                        <div>
+                            <h3>LANDING HAZARD TIMELINE (LAST 30 UPDATES)</h3>
+                            <span class="panel-sub">Composite Crosswind + Visibility + Descent Risk</span>
+                        </div>
+                        <span class="threshold-tag mono">THRESHOLD ≥ 70</span>
+                    </div>
+                    <div class="chart-wrapper">
+                        <canvas id="hazardChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="card alerts-panel">
+                    <div class="panel-header">
+                        <h3>LIVE ANOMALIES & SQUAWK LOG</h3>
+                        <span class="stream-pulse">AUTO-STREAMING</span>
+                    </div>
+                    <div class="alerts-list" id="alerts-container">
+                        <div class="empty-alerts">Monitoring airspace telemetry. Squawk 7700/7600 & severe crosswind events appear here.</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Compact KPI Strip + Selected Aircraft Inspector -->
+        <section class="kpi-strip">
+            <div class="kpi-pill">
+                <span class="kpi-label">TRACKED AIRCRAFT</span>
+                <span class="kpi-val mono" id="count-total">0</span>
+            </div>
+            <div class="kpi-pill danger-pill">
+                <span class="kpi-label">EMERGENCIES</span>
+                <span class="kpi-val mono" id="count-emergencies">0</span>
+            </div>
+            <div class="kpi-pill">
+                <span class="kpi-label">CLIMBING</span>
+                <span class="kpi-val mono climbing" id="count-climbing">0</span>
+            </div>
+            <div class="kpi-pill">
+                <span class="kpi-label">DESCENDING</span>
+                <span class="kpi-val mono descending" id="count-descending">0</span>
+            </div>
+            <div class="kpi-pill">
+                <span class="kpi-label">CRUISING</span>
+                <span class="kpi-val mono cruising" id="count-cruising">0</span>
+            </div>
+            <div class="kpi-pill">
+                <span class="kpi-label">AVG HAZARD</span>
+                <span class="kpi-val mono" id="avg-hazard">0.0</span>
+            </div>
+        </section>
+
+        <!-- Selected Flight Inspector Drawer (Shows when user clicks a flight on Radar or Table) -->
+        <section id="flight-inspector" class="card inspector-card hidden">
+            <div class="inspector-head">
+                <div class="inspector-title">
+                    <span class="tag-phase" id="insp-phase">CRUISING</span>
+                    <h3 class="mono" id="insp-callsign">AAL100</h3>
+                    <span class="mono muted" id="insp-icao">ICAO24: a101bc</span>
+                </div>
+                <button id="btn-close-inspector" class="btn-chip" type="button">Close ✕</button>
+            </div>
+            <div class="inspector-grid mono">
+                <div><span>COUNTRY</span><strong id="insp-country">--</strong></div>
+                <div><span>ALTITUDE</span><strong id="insp-alt">-- m</strong></div>
+                <div><span>VELOCITY</span><strong id="insp-vel">-- m/s</strong></div>
+                <div><span>HEADING</span><strong id="insp-hdg">--°</strong></div>
+                <div><span>VERT RATE</span><strong id="insp-vs">-- m/s</strong></div>
+                <div><span>COORDINATES</span><strong id="insp-coords">--</strong></div>
+                <div><span>NEAREST HUB</span><strong id="insp-apt">--</strong></div>
+                <div><span>CROSSWIND</span><strong id="insp-cw">-- kts</strong></div>
+                <div><span>HAZARD INDEX</span><strong id="insp-hz">-- / 100</strong></div>
+                <div><span>SQUAWK</span><strong id="insp-squawk">1200</strong></div>
+            </div>
+        </section>
+
+        <!-- Searchable & Filterable Flight Telemetry Table -->
+        <section class="section-title table-toolbar">
+            <div class="title-left">
+                <h2>REAL-TIME AIRSPACE TELEMETRY FEED</h2>
+                <span class="stream-pulse" id="visible-count-label">0 FLIGHTS</span>
+            </div>
+            <div class="toolbar-controls">
+                <input type="search" id="search-input" class="search-input mono" placeholder="Filter callsign, ICAO24, airport...">
+                <div class="phase-filters" id="phase-filters">
+                    <button class="filter-btn active" data-phase="ALL">ALL</button>
+                    <button class="filter-btn" data-phase="CLIMBING">CLIMB</button>
+                    <button class="filter-btn" data-phase="DESCENDING">DESCEND</button>
+                    <button class="filter-btn" data-phase="CRUISING">CRUISE</button>
+                    <button class="filter-btn danger" data-phase="EMERGENCY">ALERT</button>
+                </div>
+            </div>
+        </section>
+
+        <div class="card table-card">
+            <div class="table-responsive">
+                <table class="radar-table">
+                    <thead>
+                        <tr>
+                            <th>ICAO24</th>
+                            <th>CALLSIGN</th>
+                            <th>COUNTRY</th>
+                            <th>ALTITUDE</th>
+                            <th>SPEED</th>
+                            <th>HDG</th>
+                            <th>V/S</th>
+                            <th>PHASE</th>
+                            <th>HUB / DIST</th>
+                            <th>CROSSWIND</th>
+                            <th>HAZARD</th>
+                            <th>SQUAWK</th>
+                        </tr>
+                    </thead>
+                    <tbody id="flights-tbody">
+                        <tr>
+                            <td colspan="12" class="loading-row">Listening to WebSocket stream at /ws/live...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <!-- Batch Audit Ledger Modal -->
+    <div id="batch-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="batch-modal-title">
+        <div class="modal-card">
+            <div class="modal-header">
+                <div>
+                    <h3 id="batch-modal-title">POSTGRESQL BATCH AUDIT LEDGER</h3>
+                    <p class="panel-sub">Committed ingestion batches tracked for idempotency & fault tolerance verification</p>
+                </div>
+                <button id="btn-close-modal" class="btn-chip" type="button">Close ✕</button>
+            </div>
+            <div class="modal-body">
+                <table class="radar-table">
+                    <thead>
+                        <tr>
+                            <th>BATCH ID</th>
+                            <th>SOURCE</th>
+                            <th>RECORDS</th>
+                            <th>STATUS</th>
+                            <th>PROCESSED AT</th>
+                        </tr>
+                    </thead>
+                    <tbody id="batches-tbody">
+                        <tr><td colspan="5" class="loading-row">Loading batch audit records...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <footer class="app-footer">
+        <p>AeroPulse Live Distributed Pipeline • OpenSky Network + NOAA METAR • RabbitMQ + PostgreSQL + Redis + WebSockets</p>
+    </footer>
+
+    <script src="app.js?v=20261228"></script>
+</body>
+</html>

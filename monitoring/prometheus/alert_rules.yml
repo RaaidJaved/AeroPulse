@@ -1,0 +1,29 @@
+groups:
+  - name: aeropulse_alerts
+    rules:
+      - alert: QueueBacklog
+        expr: rabbitmq_queue_messages{queue="batches.raw"} > 20
+        for: 10s
+        labels:
+          severity: critical
+        annotations:
+          summary: "RabbitMQ raw batch queue backlog detected"
+          description: "Queue depth is currently {{ $value }}, exceeding threshold of 20."
+
+      - alert: WorkerDown
+        expr: count(up{job="workers"} == 1) < 1
+        for: 10s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Worker pool degraded"
+          description: "Active workers below threshold."
+
+      - alert: DeadLetterGrowing
+        expr: rabbitmq_queue_messages{queue="batches.dlq"} > 0
+        for: 5s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Dead Letter Queue has messages"
+          description: "Batches have failed 3 times and landed in DLQ."
